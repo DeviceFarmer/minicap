@@ -18,6 +18,10 @@
     "type": "git",
     "url": "git+https://github.com/DeviceFarmer/minicap.git"
   },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/koral--"
+  },
   "scripts": {
     "prepublish": "make"
   }
