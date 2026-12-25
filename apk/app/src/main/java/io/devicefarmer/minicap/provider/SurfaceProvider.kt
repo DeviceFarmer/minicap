@@ -81,33 +81,30 @@ class SurfaceProvider(displayId: Int, targetSize: Size, orientation: Int) : Base
 
     /**
      * Setup the Surface between the display and an ImageReader so that we can grab the
-     * screen. Like scrcpy, the API is chosen by SDK level: `SurfaceControl.createDisplay`
-     * is gone from Android 15, which mirrors through a virtual display instead. Some Android 14
-     * builds already lack it, so there a failure falls back to the virtual display, which
-     * exists from Android 14. Without a working display, minicap exits instead of streaming
-     * no frames.
+     * screen. The API is chosen by SDK level: Android 14 and later mirror through a virtual
+     * display. Android 15 has no `SurfaceControl.createDisplay` anymore, and on Android 14 it
+     * only creates a virtual display of 1x1 pixels that is resized later, so the first frame can
+     * be a single pixel of the screen or black. Without a working display, minicap exits instead
+     * of streaming no frames.
      */
     private fun initSurface(l: ImageReader.OnImageAvailableListener) {
+        // Before the display starts: the reader doesn't report images that came before it had a
+        // listener, and a static screen may never send another one. The listener runs on the main
+        // looper, so not before this method returns.
+        getImageReader().setOnImageAvailableListener(l, handler)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 initVirtualDisplay()
             } else {
-                try {
-                    initSurfaceControlDisplay()
-                } catch (e: Exception) {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) throw e
-                    log.warn("SurfaceControl display failed, falling back to a virtual display", e)
-                    initVirtualDisplay()
-                }
+                initSurfaceControlDisplay()
             }
         } catch (e: Exception) {
             log.error("could not mirror display $displayId", e)
             exitProcess(1)
         }
-        getImageReader().setOnImageAvailableListener(l, handler)
     }
 
-    // Up to Android 14.
+    // Up to Android 13.
     private fun initSurfaceControlDisplay() {
         //must be done on the main thread
         // Support  Android 12 (preview),and resolve black screen problem
@@ -124,7 +121,7 @@ class SurfaceProvider(displayId: Int, targetSize: Size, orientation: Int) : Base
         }
     }
 
-    // Android 15 and later, or Android 14 as a fallback.
+    // Android 14 and later.
     private fun initVirtualDisplay() {
         // The virtual display has the size of the ImageReader, and the mirrored display is
         // scaled into it.
