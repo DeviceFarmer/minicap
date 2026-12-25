@@ -13,6 +13,8 @@ permissions:
 
 env:
   NDK_VERSION: 29.0.14206865
+  # The last NDK that can target Android 4.x. Builds the 32-bit binaries.
+  NDK_VERSION_32: 23.2.8568313
 
 jobs:
   release:
@@ -117,22 +119,31 @@ jobs:
 
       # Pinned rather than the runner's preinstalled NDK, so a runner image
       # update cannot change what the published binaries are built with.
-      - name: Install the NDK
+      - name: Install the NDKs
         run: |
           set -euo pipefail
           # yes dies of SIGPIPE when sdkmanager exits early, which pipefail would
           # otherwise turn into a failure.
-          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" "ndk;$NDK_VERSION_32" >/dev/null
           echo "$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_PATH"
+          echo "NDK_BUILD_32=$ANDROID_HOME/ndk/$NDK_VERSION_32/ndk-build" >> "$GITHUB_ENV"
 
-      # libs/ is committed and its Makefile rule has no prerequisites, so make
-      # alone would copy those old binaries instead of building from source.
-      - name: Build the binaries
-        run: ndk-build
+      # libs/ is committed and its Makefile rules have no prerequisites, so make
+      # would copy those old binaries instead of building from source.
+      - name: Remove the committed binaries
+        run: rm -rf libs
 
       # npm 7 and later no longer run the prepublish script on publish.
       - name: Build
         run: make
+
+      # Binaries that target a newer Android still build, but do not load on 4.x.
+      - name: Check the 32-bit binaries target Android 4.1
+        run: |
+          set -euo pipefail
+          for abi in armeabi-v7a x86; do
+            file "prebuilt/$abi/bin/minicap" | tee /dev/stderr | grep -q 'for Android 16,'
+          done
 
       # The list comes from the prerequisites of the Makefile's prebuilt target,
       # which already enumerates every binary, library and the apk per ABI.
