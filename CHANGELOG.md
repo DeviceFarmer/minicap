@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.7.5 (2026-12-25)
+
+* Bump gradle-wrapper from 9.8.2 to 9.9.0 in /apk in the gradle group by @dependabot[bot] in https://github.com/DeviceFarmer/minicap/pull/91
+* Replace logback-android with a small logger by @koral-- in https://github.com/DeviceFarmer/minicap/pull/92
+* Bump gradle-wrapper from 9.9.0 to 9.9.1 in /apk in the gradle group by @dependabot[bot] in https://github.com/DeviceFarmer/minicap/pull/93
+* Ship the full Apache-2.0 text in LICENSE and move notices to NOTICE by @koral-- in https://github.com/DeviceFarmer/minicap/pull/94
+* Bump gradle-wrapper from 9.9.1 to 9.9.2 in /apk in the gradle group by @dependabot[bot] in https://github.com/DeviceFarmer/minicap/pull/95
+* Bump gradle-wrapper from 9.9.2 to 9.9.3 in /apk in the gradle group by @dependabot[bot] in https://github.com/DeviceFarmer/minicap/pull/96
+* Bump org.jetbrains.kotlin:kotlin-gradle-plugin from 2.4.21 to 2.5.0 in /apk in the gradle group by @dependabot[bot] in https://github.com/DeviceFarmer/minicap/pull/97
+* Bump gradle-wrapper from 9.9.3 to 9.9.4 in /apk in the gradle group by @dependabot[bot] in https://github.com/DeviceFarmer/minicap/pull/98
+* chore: add GitHub Sponsors funding info by @koral-- in https://github.com/DeviceFarmer/minicap/pull/99
+* fix: keep the first frame of the apk right on Android 14 and never miss it by @koral-- in https://github.com/DeviceFarmer/minicap/pull/102
+
+**Full Changelog**: https://github.com/DeviceFarmer/minicap/compare/v2.7.4...v2.7.5
+
 ## 2.7.4 (2026-11-07)
 
 * Install java 17 on CI by @koral-- in https://github.com/DeviceFarmer/minicap/pull/77
