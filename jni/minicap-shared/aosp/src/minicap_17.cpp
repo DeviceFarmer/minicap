@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <math.h>
+#include <sys/ioctl.h>
+
+#include <linux/fb.h>
 
 #include <binder/ProcessState.h>
 
@@ -264,6 +267,12 @@ private:
     mBufferQueue->setDefaultBufferSize(targetWidth, targetHeight);
     mBufferQueue->setDefaultBufferFormat(android::PIXEL_FORMAT_RGBA_8888);
 
+    MCINFO("Allocating buffers");
+    if ((err = allocateBuffers()) != android::NO_ERROR) {
+      // Not fatal, SurfaceFlinger allocates what is missing.
+      MCERROR("Unable to allocate buffers %s (%d)", error_name(err), err);
+    }
+
     MCINFO("Creating frame waiter");
     mFrameProxy = new FrameProxy(mUserFrameAvailableListener);
     mConsumer->setFrameAvailableListener(mFrameProxy);
@@ -279,6 +288,76 @@ private:
     mHaveRunningDisplay = true;
 
     return 0;
+  }
+
+  static uint32_t
+  getFramebufferFormat() {
+    fb_var_screeninfo info;
+    int fd = open("/dev/graphics/fb0", O_RDONLY);
+    int err = fd < 0 ? fd : ioctl(fd, FBIOGET_VSCREENINFO, &info);
+
+    if (fd >= 0) {
+      close(fd);
+    }
+
+    if (err < 0) {
+      return 0; // The default format of the queue.
+    }
+
+    if (info.bits_per_pixel == 16) {
+      return android::PIXEL_FORMAT_RGB_565;
+    }
+
+    return info.red.offset == 16
+      ? android::PIXEL_FORMAT_BGRA_8888
+      : android::PIXEL_FORMAT_RGBA_8888;
+  }
+
+  // SurfaceFlinger allocates our buffers, and also draws to them. If it's the
+  // first to dequeue a buffer, it registers the handle while its reference to
+  // the original allocation may still be on its way out. Gralloc on some
+  // devices (e.g. PowerVR SGX) then forgets the handle once that reference is
+  // gone, and nothing gets drawn to the virtual display anymore. Allocating
+  // all buffers before SurfaceFlinger knows about the queue avoids the race.
+  //
+  // The format must be the one that SurfaceFlinger asks for, or it allocates
+  // new buffers after all. It draws in the format of the main display.
+  android::status_t
+  allocateBuffers() {
+    android::status_t err;
+    int minUndequeued;
+
+    if ((err = mBufferQueue->query(NATIVE_WINDOW_MIN_UNDEQUEUED_BUFFERS, &minUndequeued)) != android::NO_ERROR) {
+      return err;
+    }
+
+    // More than one buffer can only be dequeued with an explicit count.
+    int count = minUndequeued + 1;
+    if ((err = mBufferQueue->setBufferCount(count)) != android::NO_ERROR) {
+      return err;
+    }
+
+    uint32_t format = getFramebufferFormat();
+    int slots[android::BufferQueue::NUM_BUFFER_SLOTS];
+    int dequeued = 0;
+    while (dequeued < count) {
+      android::sp<android::Fence> fence;
+      // Returns flags when successful.
+      err = mBufferQueue->dequeueBuffer(&slots[dequeued], fence, 0, 0, format, GRALLOC_USAGE_HW_RENDER);
+      if (err < 0) {
+        break;
+      }
+      dequeued += 1;
+    }
+
+    for (int i = 0; i < dequeued; ++i) {
+      mBufferQueue->cancelBuffer(slots[i], android::Fence::NO_FENCE);
+    }
+
+    // Back to the default count. Keeps the buffers.
+    android::status_t resetErr = mBufferQueue->setBufferCount(0);
+
+    return err < 0 ? err : resetErr;
   }
 
   void
