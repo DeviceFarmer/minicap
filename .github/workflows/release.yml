@@ -142,7 +142,11 @@ jobs:
         run: |
           set -euo pipefail
           for abi in armeabi-v7a x86; do
-            file "prebuilt/$abi/bin/minicap" | tee /dev/stderr | grep -q 'for Android 16,'
+            # The API level is the first word of the note's data. `file` only prints it since 5.46.
+            api=$(readelf -x .note.android.ident "prebuilt/$abi/bin/minicap" |
+              awk '/^ *0x/ {for (i = 2; i <= 5; i++) hex = hex $i} END {print substr(hex, 41, 8)}')
+            echo "$abi: $api"
+            [ "$api" = 10000000 ] # 16, little-endian
           done
 
       # The list comes from the prerequisites of the Makefile's prebuilt target,
