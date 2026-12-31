@@ -45,6 +45,12 @@ ndk-build
 
 You should now have the binaries available in `./libs`.
 
+Newer NDKs can only target Android 5.0 and up. For binaries that also run on Android 4.x, build with `make` and point `NDK_BUILD_32` to the `ndk-build` of NDK 23, which then builds the 32-bit ABIs.
+
+```
+make NDK_BUILD_32=/path/to/ndk/23.2.8568313/ndk-build
+```
+
 If you've modified the shared library, you'll also need to [build that](jni/minicap-shared/README.md).
 
 ## Running

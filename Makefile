@@ -20,8 +20,16 @@ clean:
 	rm -rf prebuilt
 	apk/gradlew -p apk clean
 
-$(NDKBUILT):
-	ndk-build
+# NDK 23 is the last one that can target Android 4.x, which only has 32-bit
+# ABIs. Set NDK_BUILD_32 to its ndk-build. The binaries of newer NDKs need
+# Android 5.0.
+NDK_BUILD_32 ?= ndk-build
+
+$(filter libs/arm64-v8a/% libs/x86_64/%,$(NDKBUILT)):
+	ndk-build APP_ABI="arm64-v8a x86_64"
+
+$(filter libs/armeabi-v7a/% libs/x86/%,$(NDKBUILT)):
+	$(NDK_BUILD_32) APP_ABI="armeabi-v7a x86" APP_PLATFORM=android-16
 
 # Phony so that make always runs gradle, which rebuilds only what changed.
 .PHONY: $(GRADLEBUILT)
